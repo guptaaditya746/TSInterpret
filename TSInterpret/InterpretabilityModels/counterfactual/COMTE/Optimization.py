@@ -84,6 +84,12 @@ class BaseExplanation:
         # to_maximize can be int, string or np.int64
         if isinstance(to_maximize, numbers.Integral):
             to_maximize = np.unique(self.labels)[to_maximize]
+        
+        # Check if a KDTree was created for the target class.
+        if not isinstance(self.per_class_trees[to_maximize], KDTree):
+            logging.warning(f"No distractors found for class {to_maximize} as no KDTree was built.")
+            return []
+
         distractors = []
         for idx in (
             self.per_class_trees[to_maximize]

@@ -61,3 +61,6 @@ def random_hill_climb(
         plt.show()
 
     return best_state, best_fitness
+
+
+ ## TODO addd simulated annealing and also try other methods
