@@ -1,5 +1,6 @@
 from typing import Tuple
 
+import logging
 import numpy as np
 from sklearn.preprocessing import LabelEncoder
 from sktime.datatypes._panel._convert import from_3d_numpy_to_nested
@@ -21,6 +22,8 @@ from TSInterpret.InterpretabilityModels.counterfactual.SETS.utils import (
 from TSInterpret.Models.PyTorchModel import PyTorchModel
 from TSInterpret.Models.SklearnModel import SklearnModel
 from TSInterpret.Models.TensorflowModel import TensorFlowModel
+
+logger = logging.getLogger(__name__)
 
 
 class SETSCF(CF):
@@ -50,7 +53,6 @@ class SETSCF(CF):
         max_shapelets_to_store_per_class=30,
         random_state=42,
         remove_self_similar=True,
-        silent=False,
         fit_shapelets=True,
         le=False
     ) -> None:
@@ -68,7 +70,6 @@ class SETSCF(CF):
             random_state int: RandomState used throughout the shapelet transform
             remove_self_similar boolean: removes similar shapelets from a timeseries
             initial_num_shapelets_per_case int: Initial number of shapelets per case.
-            silent bool: logging.
         """
         super().__init__(model, mode)
         self.backend = backend
@@ -92,28 +93,26 @@ class SETSCF(CF):
             change = True
             self.train_x = train_x
             self.ts_len = train_x.shape[2]
-            #self.train_x = np.swapaxes(train_x, 2, 1)
-        print(self.train_x.shape)
+
+        logger.debug(f"Train data shape after adjustments: {self.train_x.shape}")
         self.train_x_n = from_3d_numpy_to_nested(self.train_x)
-        print(self.train_x_n.shape)
+        logger.debug(f"Nested train data shape: {self.train_x_n.shape}")
+
         if backend == "PYT":
             self.predict = PyTorchModel(model, change)
         elif backend == "TF":
             self.predict = TensorFlowModel(model, change)
         elif backend == "SK":
             self.predict = SklearnModel(model, change).predict
-        # Fit Shapelet Transform
-        # Required Shape (N,D,L)
-        if not silent:
-            print(
-                f"Extract Shapelets with information gain rejection lvl {predefined_ig_rejection_level} and shapelets per class of {max_shapelets_to_store_per_class}"
-            )
+
+        logger.info(f"Extracting shapelets with IG rejection level {predefined_ig_rejection_level} "
+                    f"and {max_shapelets_to_store_per_class} shapelets per class.")
         shapelet_transform = ContractedShapeletTransform(
             time_contract_in_mins=self.time_contract_in_mins_per_dim,
             num_candidates_to_sample_per_case=self.initial_num_shapelets_per_case,
             min_shapelet_length=self.min_shapelet_len,
             max_shapelet_length=self.max_shapelet_len,
-            verbose=silent,
+            verbose=0, # Set to 0 to avoid sktime's print statements
             predefined_ig_rejection_level=0.001,
             max_shapelets_to_store_per_class=30,
             remove_self_similar=remove_self_similar,
@@ -148,9 +147,9 @@ class SETSCF(CF):
             ([np.array], int): Tuple of Counterfactual and Label. Shape of CF : `mode = time` -> `(time, feat)` or `mode = time` -> `(feat, time)`
 
         """
-        print(
-            f"Fit function to prune shapelets with occlusion threshhold of {occlusion_threshhold} and remove shapelets belonging to more than one class set to {remove_multiclass_shapelets}"
-        )
+        logger.info(f"Pruning shapelets with occlusion threshold {occlusion_threshhold} and "
+                    f"remove_multiclass_shapelets={remove_multiclass_shapelets}.")
+
         (
             self.fitted_shapelets,
             self.threshhold,
@@ -181,8 +180,8 @@ class SETSCF(CF):
             ([np.array], int): Tuple of Counterfactual and Label. Shape of CF : `mode = time` -> `(time, feat)` or `mode = time` -> `(feat, time)`
 
         """
-        if self.fitted_shapelets == None:
-            print("Please use fit function first!")
+        if self.fitted_shapelets[0] is None:
+            raise RuntimeError("The 'fit' method must be called before 'explain'.")
 
         if target == None:
             target = list(np.unique(self.train_y))
@@ -213,7 +212,7 @@ class SETSCF(CF):
         if expl is not None:
             org_shape = x.shape
             expl.reshape(org_shape)
-            print("Counterfactual has been found")
+            logger.info("Counterfactual has been found.")
         if expl is None:
-            print("Could not find a cf for this timeseries")
+            logger.warning("Could not find a counterfactual for this time series.")
         return expl, label

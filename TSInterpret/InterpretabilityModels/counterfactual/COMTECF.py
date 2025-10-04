@@ -1,4 +1,5 @@
 from typing import Tuple
+import logging
 import numpy as np
 from TSInterpret.InterpretabilityModels.counterfactual.CF import CF
 from TSInterpret.Models.PyTorchModel import PyTorchModel
@@ -8,6 +9,8 @@ from TSInterpret.InterpretabilityModels.counterfactual.COMTE.Optimization import
     BruteForceSearch,
     OptimizedSearch,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class COMTECF(CF):
@@ -31,7 +34,6 @@ class COMTECF(CF):
         number_distractors=2,
         max_attempts=1000,
         max_iter=1000,
-        silent=False,
     ) -> None:
         """
         Arguments:
@@ -41,7 +43,6 @@ class COMTECF(CF):
             mode str: Name of second dimension: `time` -> `(-1, time, feature)` or `feat` -> `(-1, feature, time)`
             method str : 'opt' if optimized calculation, 'brute' for Brute Force
             number_distractors int: number of distractore to be used
-            silent bool: logging.
 
         """
         super().__init__(model, mode)
@@ -69,7 +70,6 @@ class COMTECF(CF):
 
         self.referenceset = (test_x, test_y)
         self.method = method
-        self.silent = silent
         self.number_distractors = number_distractors
         self.max_attemps = max_attempts
         self.max_iter = max_iter
@@ -98,7 +98,6 @@ class COMTECF(CF):
                 self.predict,
                 train_x,
                 train_y,
-                silent=self.silent,
                 threads=1,
                 num_distractors=self.number_distractors,
                 max_attempts=self.max_attemps,
